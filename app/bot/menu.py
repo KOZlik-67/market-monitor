@@ -33,7 +33,7 @@ class Menu:
                 index_elements=["bot_id", "chat_id"], set_={"message_id": message_id},
             ))
 
-    async def show(self, text: str, reply_markup: InlineKeyboardMarkup, *, banner=HOME):
+    async def show(self, text: str, reply_markup: InlineKeyboardMarkup, *, banner=HOME, fresh=False):
         async with self.sessions() as session:
             saved = await session.get(MenuMessage, (self.bot.id, self.chat_id))
         target = self.clicked_id or (saved.message_id if saved else None)
@@ -44,6 +44,10 @@ class Menu:
                 "используйте кнопки под фото.", reply_markup=kb.shortcuts(),
             )
 
+        # A new /start or /menu must be visible below the command, even if the
+        # previous menu already shows the same screen far up in the chat.
+        if fresh:
+            target = None
         try:
             sent = await self.render(target, banner, text, reply_markup)
         except TelegramBadRequest as error:
@@ -60,6 +64,8 @@ class Menu:
             sent = await self.render(None, banner, text, reply_markup)
         if saved is None or saved.message_id != sent.message_id:
             await self.remember(sent.message_id)
+        if fresh:
+            logger.info("Sent new home menu (message_id=%s)", sent.message_id)
 
     async def render(self, target, banner, text, markup):
         path = BANNER_DIR / banner

@@ -5,7 +5,7 @@ import time
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import Command, CommandStart, StateFilter
+from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy import select
@@ -87,14 +87,19 @@ def display_subscription(item):
     )
 
 
-@router.message(CommandStart())
-@router.message(Command("menu", "cancel"))
-async def show_home(message: Message, state: FSMContext, sessions, source, menu: Menu):
+@router.message(CommandStart(ignore_case=True))
+@router.message(Command("menu", "cancel", ignore_case=True))
+@router.message(StateFilter(None), F.text.strip().lower().in_({"start", "старт"}))
+async def show_home(
+    message: Message, state: FSMContext, sessions, source, menu: Menu,
+    command: CommandObject | None = None,
+):
     await state.clear()
     async with sessions.begin() as session:
         await register(session, message.from_user)
     suffix = "\n\nДеморежим показывает тестовые объявления." if source.name == "demo" else ""
-    await menu.show(HOME_TEXT + suffix, kb.home())
+    fresh = command is None or command.command.lower() != "cancel"
+    await menu.show(HOME_TEXT + suffix, kb.home(), fresh=fresh)
 
 
 @router.callback_query(F.data == "commands")
